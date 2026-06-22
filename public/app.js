@@ -149,7 +149,7 @@ function onTabSwitch(tabId) {
 // Global initialization
 async function initApp() {
   await fetchSystemStatus();
-  await fetchForms();
+  await fetchFormsAndMappings();
   await fetchLeads();
   await fetchReps();
   
