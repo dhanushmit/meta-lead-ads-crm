@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DS Automation | Meta Lead Ads CRM</title>
+  <!-- Google Fonts Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="index.css">
+  <!-- Chart.js for reports -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="glass-app-container">
+    
+    <!-- ==========================================
+         SIDEBAR NAVIGATION MENU
+         ========================================== -->
+    <aside class="app-sidebar">
+      <div class="brand-container">
+        <div class="brand-logo">DS</div>
+        <div class="brand-text">
+          <h1>DS Automation</h1>
+          <span>Meta Lead Capturer</span>
+        </div>
+      </div>
+      
+      <nav class="sidebar-nav">
+        <button class="tab-btn active" data-tab="dashboard-tab">
+          <span class="nav-icon">📊</span> Dashboard
+        </button>
+        <button class="tab-btn" data-tab="crm-tab">
+          <span class="nav-icon">👤</span> Leads Center
+        </button>
+        <button class="tab-btn" data-tab="mapping-tab">
+          <span class="nav-icon">🗺️</span> Field Mapping
+        </button>
+        <button class="tab-btn" data-tab="reports-tab">
+          <span class="nav-icon">📈</span> Reports
+        </button>
+        <button class="tab-btn" data-tab="config-tab">
+          <span class="nav-icon">🔑</span> Meta Integration
+        </button>
+        <button class="tab-btn" data-tab="monitor-tab">
+          <span class="nav-icon">⚙️</span> Settings & Logs
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-widget">
+          <div class="status-dot-container">
+            <span class="status-indicator" id="status-indicator"></span>
+          </div>
+          <div class="status-text-container">
+            <span class="status-lbl" id="status-text">Connecting...</span>
+            <span class="status-sub">Server Health</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==========================================
+         MAIN VIEWPORT
+         ========================================== -->
+    <main class="main-viewport">
+      
+      <!-- ==========================================
+           TAB: DASHBOARD
+           ========================================== -->
+      <section class="tab-content active" id="dashboard-tab">
+        <header class="view-header">
+          <div>
+            <h2>Dashboard</h2>
+            <p>Real-time overview of Facebook and Instagram lead acquisitions</p>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-secondary" id="btn-seed-crm">⚡ Seed Demo Leads</button>
+            <button class="btn btn-primary" onclick="document.querySelector('[data-tab=crm-tab]').click()">Leads Board</button>
+          </div>
+        </header>
+
+        <!-- KPI Cards Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Total Leads Captured</span>
+              <span class="kpi-icon-wrapper">👥</span>
+            </div>
+            <div class="kpi-value" id="kpi-total-leads">0</div>
+            <div class="kpi-sub">Lifetime leads synced</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Facebook Leads</span>
+              <span class="kpi-icon-wrapper fb-color">FB</span>
+            </div>
+            <div class="kpi-value" id="kpi-fb-leads">0</div>
+            <div class="kpi-sub" id="kpi-fb-percent">0% of total volume</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Instagram Leads</span>
+              <span class="kpi-icon-wrapper ig-color">IG</span>
+            </div>
+            <div class="kpi-value" id="kpi-ig-leads">0</div>
+            <div class="kpi-sub" id="kpi-ig-percent">0% of total volume</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">CRM Conversion Rate</span>
+              <span class="kpi-icon-wrapper">⚡</span>
+            </div>
+            <div class="kpi-value" id="kpi-conversion">0%</div>
+            <div class="kpi-sub">Leads set to Qualified</div>
+          </div>
+        </div>
+
+        <!-- Dashboard Widgets Section -->
+        <div class="dashboard-widgets-grid">
+          <!-- Charts Section -->
+          <div class="widget-card chat-distribution-widget">
+            <h3>Lead Conversion Funnel</h3>
+            <div class="chart-container">
+              <canvas id="funnelChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Rate Limit Monitor -->
+          <div class="widget-card rate-limit-widget">
+            <h3>Meta API Rate Limit Status</h3>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:15px;">
+              Meta's cap: 200 calls × 24 hours × leads per user account within 90 days.
+            </p>
+            <div class="rate-gauge-container">
+              <div class="gauge-center">
+                <span class="gauge-value" id="gauge-percent">0%</span>
+                <span class="gauge-lbl">Capacity Used</span>
+              </div>
+              <svg class="gauge-svg" viewBox="0 0 100 100">
+                <circle class="gauge-track" cx="50" cy="50" r="40"></circle>
+                <circle class="gauge-fill" id="gauge-fill-circle" cx="50" cy="50" r="40"></circle>
+              </svg>
+            </div>
+            <div style="text-align: center; font-size:13px; margin-top:10px;" id="gauge-text">
+              0 / 200 daily API calls logged
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Reps Queue (Round Robin) -->
+        <div class="widget-card" style="margin-top:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h3>Round-Robin Queue Allocation</h3>
+            <button class="btn btn-secondary" style="padding: 6px 12px; font-size:12px;" id="btn-manage-reps-dash">Configure Reps</button>
+          </div>
+          <div class="reps-grid" id="reps-dash-grid">
+            <!-- Dynamically populated reps -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           TAB: LEADS CENTER (CRM with Subtabs)
+           ========================================== -->
+      <section class="tab-content" id="crm-tab">
+        <header class="view-header" style="margin-bottom: 10px;">
+          <div>
+            <h2>Leads Center</h2>
+            <p>Manage, view, and assign incoming customer records</p>
+          </div>
+        </header>
+
+        <!-- Subtabs Controller -->
+        <div class="sub-tab-container">
+          <button class="sub-tab-btn active" data-subtab="subtab-kanban">📋 Kanban Board</button>
+          <button class="sub-tab-btn" data-subtab="subtab-table">🔍 Leads Table</button>
+          <button class="sub-tab-btn" data-subtab="subtab-inbox">💬 Two-Way Inbox</button>
+        </div>
+
+        <!-- CRM SUB-TAB 1: KANBAN BOARD -->
+        <div class="subtab-content" id="subtab-kanban" style="display: block;">
+          <div class="crm-board">
+            <!-- Column New -->
+            <div class="board-column">
+              <div class="column-header">
+                <h3>New Lead</h3>
+                <span class="column-count" id="count-new">0</span>
+              </div>
+              <div class="column-cards" id="col-new">
+                <!-- Leads dynamic list -->
+              </div>
+            </div>
+            <!-- Column Contacted -->
+            <div class="board-column">
+              <div class="column-header">
+                <h3>Contacted</h3>
+                <span class="column-count" id="count-contacted">0</span>
+              </div>
+              <div class="column-cards" id="col-contacted">
+                <!-- Leads dynamic list -->
+              </div>
+            </div>
+            <!-- Column Qualified -->
+            <div class="board-column">
+              <div class="column-header">
+                <h3>Qualified / Won</h3>
+                <span class="column-count" id="count-qualified">0</span>
+              </div>
+              <div class="column-cards" id="col-qualified">
+                <!-- Leads dynamic list -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CRM SUB-TAB 2: LEADS TABLE & FILTERS -->
+        <div class="subtab-content" id="subtab-table" style="display: none;">
+          <!-- Table Filters Panel -->
+          <div class="filter-panel">
+            <div class="filter-control">
+              <label for="leads-search-input">Search Contacts</label>
+              <input type="text" id="leads-search-input" placeholder="Search by name, email, phone or campaign...">
+            </div>
+            <div class="filter-control">
+              <label for="leads-filter-platform">Platform</label>
+              <select id="leads-filter-platform">
+                <option value="all">All Sources</option>
+                <option value="Facebook">Facebook Ads</option>
+                <option value="Instagram">Instagram Ads</option>
+              </select>
+            </div>
+            <div class="filter-control">
+              <label for="leads-filter-status">Status</label>
+              <select id="leads-filter-status">
+                <option value="all">All Statuses</option>
+                <option value="New">New</option>
+                <option value="Contacted">Contacted</option>
+                <option value="Qualified">Qualified</option>
+                <option value="Lost">Lost</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Leads Data Table -->
+          <div class="table-card">
+            <table class="leads-table">
+              <thead>
+                <tr>
+                  <th>Lead Name</th>
+                  <th>Contact Information</th>
+                  <th>Platform</th>
+                  <th>Source Form / Campaign</th>
+                  <th>Owner (Rep)</th>
+                  <th>Status</th>
+                  <th style="text-align: center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="leads-table-body">
+                <!-- Dynamically populated table rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CRM SUB-TAB 3: TWO-WAY INBOX (DMs) -->
+        <div class="subtab-content" id="subtab-inbox" style="display: none;">
+          <div class="inbox-layout">
+            <!-- Active chats sidebar -->
+            <div class="inbox-sidebar">
+              <h4>Direct Messages</h4>
+              <div class="active-chats-list" id="active-chats-list">
+                <!-- Active chats generated dynamically -->
+              </div>
+            </div>
+
+            <!-- Chat Window panel -->
+            <div class="chat-window" id="chat-window">
+              <div class="chat-window-empty" id="chat-window-empty" style="display: flex;">
+                <div style="text-align:center;">
+                  <span style="font-size:36px;">💬</span>
+                  <p style="margin-top:10px; color:var(--text-muted);">Select a lead contact from the sidebar to chat</p>
+                </div>
+              </div>
+
+              <div class="chat-window-active" id="chat-window-active" style="display: none;">
+                <div class="chat-header">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="chat-avatar" id="chat-avatar">R</div>
+                    <div>
+                      <h4 id="chat-lead-name">Ravi Kumar</h4>
+                      <span class="chat-platform-label" id="chat-platform-label">Instagram Direct</span>
+                    </div>
+                  </div>
+                  <span class="chat-rep-assignment" id="chat-rep-assignment">Sales rep: Sarah Connor</span>
+                </div>
+
+                <!-- Messages container -->
+                <div class="chat-messages" id="chat-messages-container">
+                  <!-- Dynamically populated messages -->
+                </div>
+
+                <!-- Scheduled reply peek banner -->
+                <div class="chat-scheduled-peek" id="chat-scheduled-peek" style="display:none;">
+                  ⏱️ Scheduled: "Thank you for joining" sending in <strong>20s</strong>
+                </div>
+
+                <!-- Controls/Inputs -->
+                <div class="chat-controls">
+                  <input type="text" id="chat-input-text" placeholder="Type a direct message response...">
+                  <div class="chat-action-buttons">
+                    <button class="btn btn-secondary" id="btn-schedule-prompt">⏱️ Schedule Reply</button>
+                    <button class="btn btn-primary" id="btn-send-message">Send DM</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           TAB: FIELD MAPPING TEMPLATES
+           ========================================== -->
+      <section class="tab-content" id="mapping-tab">
+        <header class="view-header">
+          <div>
+            <h2>Field Mapping Engine</h2>
+            <p>Configure custom rules: Facebook/Instagram Form Fields → CRM Lead Schema</p>
+          </div>
+        </header>
+
+        <div class="mapping-layout">
+          <!-- Sidebar Forms List -->
+          <div class="mapping-sidebar">
+            <h3>Meta Lead Forms</h3>
+            <div class="mapping-forms-list" id="mapping-forms-list">
+              <!-- Dynamically populated forms list -->
+            </div>
+          </div>
+
+          <!-- Fields Mapping Area -->
+          <div class="mapping-container" id="mapping-fields-container">
+            <div class="mapping-empty" id="mapping-empty-view">
+              <span style="font-size:36px;">🗺️</span>
+              <p style="margin-top:10px; color:var(--text-muted);">Select a form from the sidebar to edit schema mappings</p>
+            </div>
+
+            <div class="mapping-active" id="mapping-active-view" style="display: none;">
+              <h3 id="mapping-form-title">Condos VIP Promo Mappings</h3>
+              <p style="font-size:12px; color:var(--text-secondary); margin-bottom:20px;">
+                Define how webhook payloads maps to your CRM contact object.
+              </p>
+
+              <div class="mapping-row-header">
+                <div>Form Field Question</div>
+                <div>CRM Destination Field</div>
+              </div>
+
+              <div class="mapping-rows" id="mapping-fields-rows">
+                <!-- Dynamically populated mappings rows -->
+              </div>
+
+              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                <button class="btn btn-primary" id="btn-save-mapping">Save Field Map</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           TAB: REPORTS & ANALYTICS
+           ========================================== -->
+      <section class="tab-content" id="reports-tab">
+        <header class="view-header">
+          <div>
+            <h2>Reports & Analytics</h2>
+            <p>Examine ROI, source channel volumes, and conversion metrics</p>
+          </div>
+        </header>
+
+        <div class="reports-container">
+          <!-- Graphs row -->
+          <div class="reports-row">
+            <div class="widget-card report-chart-card">
+              <h3>Lead Acquisition Channels</h3>
+              <div class="chart-container">
+                <canvas id="platformSplitChart"></canvas>
+              </div>
+            </div>
+
+            <div class="widget-card report-chart-card">
+              <h3>Campaign Attribution</h3>
+              <div class="chart-container">
+                <canvas id="campaignChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campaign ROI Analysis table -->
+          <div class="widget-card" style="margin-top:20px;">
+            <h3>Instagram & Facebook Campaigns ROI Table</h3>
+            <table class="leads-table" style="margin-top:15px;">
+              <thead>
+                <tr>
+                  <th>Campaign Name</th>
+                  <th>Source Channel</th>
+                  <th>Leads Acquired</th>
+                  <th>Avg Response Time</th>
+                  <th>Conversion Rate</th>
+                  <th>Attributed Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>VIP Luxury Condos Ad</strong></td>
+                  <td><span class="platform-badge plat-facebook">FB</span></td>
+                  <td>14</td>
+                  <td>4.2 mins</td>
+                  <td>28.5%</td>
+                  <td><strong>₹3,40,000</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Summer Body Challenge Ad</strong></td>
+                  <td><span class="platform-badge plat-instagram">IG</span></td>
+                  <td>36</td>
+                  <td>1.8 mins</td>
+                  <td>42.0%</td>
+                  <td><strong>₹1,80,000</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           TAB: META CONFIG / OAUTH SIMULATOR
+           ========================================== -->
+      <section class="tab-content" id="config-tab">
+        <header class="view-header">
+          <div>
+            <h2>Meta Integration</h2>
+            <p>Connect and configure OAuth secrets and real-time webhook simulations</p>
+          </div>
+        </header>
+
+        <div class="integration-layout">
+          <!-- Credentials Configuration -->
+          <div class="widget-card">
+            <h3>App Credentials (OAuth)</h3>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:15px;">
+              Set your credentials to automatically retrieve Page Access Tokens.
+            </p>
+            <div class="form-group">
+              <label for="meta-app-id">Meta App ID</label>
+              <input type="text" id="meta-app-id" placeholder="App ID (e.g. 1657098732238884)">
+            </div>
+            <div class="form-group">
+              <label for="meta-app-secret">Meta App Secret</label>
+              <input type="password" id="meta-app-secret" placeholder="App Secret hash">
+            </div>
+            <div class="form-group">
+              <label for="meta-verify-token">Webhook Verify Token</label>
+              <input type="text" id="meta-verify-token" placeholder="Verify Token (e.g. DS_AUTOMATION_VERIFY_TOKEN_2026)">
+            </div>
+            <button class="btn btn-primary" id="btn-save-meta-config" style="margin-top:10px;">Save Credentials</button>
+          </div>
+
+          <!-- Connected pages & accounts links -->
+          <div class="widget-card">
+            <h3>Connected Pages & Accounts</h3>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:15px;">
+              Your CRM will capture lead events from the following connected pages:
+            </p>
+            <div id="connected-pages-list" style="margin-bottom: 20px;">
+              <!-- Dynamically populated connected pages list -->
+            </div>
+
+            <!-- Link a New Page Form -->
+            <h4 style="color: #fff; margin-bottom: 12px; border-top: 1px solid var(--border-color); padding-top: 15px; font-family: var(--font-display); font-size: 14px;">Link a New Page / Account</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="new-page-name">Page / Account Name</label>
+                <input type="text" id="new-page-name" placeholder="e.g. Alpha Marketing">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="new-page-id">Page / Account ID</label>
+                <input type="text" id="new-page-id" placeholder="e.g. 106037042456789">
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="new-page-platform">Platform</label>
+                <select id="new-page-platform">
+                  <option value="Facebook">Facebook Ads</option>
+                  <option value="Instagram">Instagram Ads</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="new-page-token">Page Access Token</label>
+                <input type="password" id="new-page-token" placeholder="EAA... (Meta Token)">
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btn-add-page" style="width: 100%; justify-content: center;">⚡ Link Facebook / Instagram Page</button>
+          </div>
+        </div>
+
+        <!-- WEBHOOK SIMULATOR PANEL -->
+        <div class="widget-card" style="margin-top:20px;">
+          <h3>Real-Time Meta Webhook Simulator</h3>
+          <p style="font-size:12px; color:var(--text-secondary); margin-bottom:15px;">
+            Simulate a real-time lead ad submission webhook payload.
+          </p>
+
+          <div class="simulator-grid">
+            <div class="form-group">
+              <label for="sim-form-select">Form Template</label>
+              <select id="sim-form-select">
+                <option value="f_101">Condos VIP Promo (Facebook)</option>
+                <option value="f_102">Summer Shred Challenge (Instagram)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="sim-lead-name">Simulated Full Name</label>
+              <input type="text" id="sim-lead-name" value="Jane Miller">
+            </div>
+            <div class="form-group">
+              <label for="sim-lead-email">Simulated Email Address</label>
+              <input type="email" id="sim-lead-email" value="jane.miller@fitness.org">
+            </div>
+            <div class="form-group">
+              <label for="sim-lead-phone">Simulated Contact Number</label>
+              <input type="text" id="sim-lead-phone" value="(415) 555-2671">
+            </div>
+          </div>
+
+          <button class="btn btn-primary" id="btn-trigger-webhook" style="margin-top:15px;">⚡ Trigger Meta Lead Capture Webhook</button>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           TAB: SETTINGS, REPS, & LOGS CONSOLE
+           ========================================== -->
+      <section class="tab-content" id="monitor-tab">
+        <header class="view-header">
+          <div>
+            <h2>Settings & Activity Logs</h2>
+            <p>Monitor real-time system logs and manage queue allocation policies</p>
+          </div>
+        </header>
+
+        <div class="integration-layout">
+          <!-- Representative Manager Panel -->
+          <div class="widget-card">
+            <h3>Sales Representative Management</h3>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:15px;">
+              Manage sales reps enrolled in the round-robin lead allocation queue.
+            </p>
+            
+            <form id="inline-add-rep-form">
+              <div class="form-group">
+                <label for="inline-new-rep-name">Sales Representative Name</label>
+                <input type="text" id="inline-new-rep-name" required placeholder="Enter full name...">
+              </div>
+              <div class="form-group">
+                <label for="inline-new-rep-email">Work Email</label>
+                <input type="email" id="inline-new-rep-email" required placeholder="Enter email...">
+              </div>
+              <button type="submit" class="btn btn-primary" style="margin-top: 10px; width: 100%;">Add Representative</button>
+            </form>
+
+            <table class="leads-table" style="margin-top: 20px;">
+              <thead>
+                <tr>
+                  <th>Representative Name</th>
+                  <th>Work Email</th>
+                  <th style="text-align: center;">Active Leads</th>
+                </tr>
+              </thead>
+              <tbody id="inline-reps-table-body">
+                <!-- Representatives list -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Activity Logs Terminal Console -->
+          <div class="widget-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+              <h3>Developer System Logs Console</h3>
+              <button class="btn btn-secondary" style="padding: 6px 12px; font-size:12px;" id="btn-reset-simulation">Purge Database</button>
+            </div>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:15px;">
+              Track real-time webhooks, API requests, and SLA reminders.
+            </p>
+            <div class="logs-console" id="system-logs-container">
+              <!-- Logs dynamic view -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==========================================
+       MODAL: LEAD DETAILS & FIELD EDITOR
+       ========================================== -->
+  <div class="modal-backdrop" id="lead-details-modal">
+    <div class="modal-container">
+      
+      <!-- Duplicate Warning Alert Banner -->
+      <div class="modal-alert-banner" id="modal-lead-duplicate-alert" style="display: none;">
+        ⚠️ Warning: A lead record with this email or phone number already exists. Saving will create/maintain a duplicate flag.
+      </div>
+
+      <div class="modal-header">
+        <div>
+          <h3 style="margin: 0; color: #fff;">Edit Contact Record</h3>
+          <span style="font-size: 11px; color: var(--text-muted);" id="modal-lead-rep">Owner: Sarah Connor</span>
+        </div>
+        <button class="modal-close" id="btn-close-modal">×</button>
+      </div>
+
+      <div class="modal-body">
+        
+        <div class="form-group">
+          <label for="modal-lead-name-input">Full Name</label>
+          <input type="text" id="modal-lead-name-input" placeholder="Full name">
+        </div>
+
+        <div class="form-group">
+          <label for="modal-lead-email-input">Email Address</label>
+          <input type="email" id="modal-lead-email-input" placeholder="Email address">
+        </div>
+
+        <div class="form-group">
+          <label for="modal-lead-phone-input">Phone Number</label>
+          <input type="text" id="modal-lead-phone-input" placeholder="Phone number">
+        </div>
+
+        <div class="form-group">
+          <label for="modal-lead-status-select">CRM status</label>
+          <select id="modal-lead-status-select">
+            <option value="New">New</option>
+            <option value="Contacted">Contacted</option>
+            <option value="Qualified">Qualified</option>
+            <option value="Lost">Lost</option>
+          </select>
+        </div>
+
+        <!-- Custom Fields mapped questions -->
+        <h4 style="color:#fff; margin-top:20px; border-bottom:1px solid var(--border-color); padding-bottom:6px;">Custom Questionnaire Answers</h4>
+        <div id="modal-lead-custom-answers" style="font-size:13px; color:var(--text-secondary); margin-top:10px;">
+          <!-- Custom answers -->
+        </div>
+
+        <!-- Marketing Attribution -->
+        <h4 style="color:#fff; margin-top:20px; border-bottom:1px solid var(--border-color); padding-bottom:6px;">Campaign Attribution</h4>
+        <div class="attribution-grid" id="modal-lead-attribution" style="margin-top:10px;">
+          <!-- Attribution -->
+        </div>
+
+        <!-- Audit Trail notes -->
+        <h4 style="color:#fff; margin-top:20px; border-bottom:1px solid var(--border-color); padding-bottom:6px;">Lead Audit History Notes</h4>
+        <div id="modal-lead-notes" style="margin-top:10px; max-height:100px; overflow-y:auto;">
+          <!-- Audit history -->
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeLeadDetailsModal()">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-modal-status">Update CRM Status</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Dialog for Scheduled DM delay -->
+  <div class="modal-backdrop" id="schedule-dialog" style="z-index: 10000;">
+    <div class="modal-container" style="max-width: 400px; margin-top: 15%;">
+      <div class="modal-header">
+        <h3 style="margin: 0; color: #fff;">Schedule Message Reply</h3>
+        <button class="modal-close" onclick="document.getElementById('schedule-dialog').classList.remove('open')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="sched-delay-seconds">Send Delay (Seconds)</label>
+          <input type="number" id="sched-delay-seconds" value="20" min="5" max="3600">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="document.getElementById('schedule-dialog').classList.remove('open')">Cancel</button>
+        <button class="btn btn-primary" id="btn-confirm-schedule">Save Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
