@@ -2,7 +2,6 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const path = require('path');
-const sqlite3 = require('sqlite3').verbose();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -13,22 +12,49 @@ app.use(bodyParser.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ==========================================
-// SQLITE DATABASE SETUP
+// DATABASE SETUP (SQLITE & POSTGRESQL HYBRID)
 // ==========================================
-const dbPath = path.join(__dirname, 'crm.db');
-const db = new sqlite3.Database(dbPath, (err) => {
-  if (err) {
-    console.error('Error opening crm.db:', err.message);
-  } else {
-    console.log('Connected to crm.db SQLite database.');
-    initDatabase();
-  }
-});
+const usePostgres = !!process.env.DATABASE_URL;
+let db = null;
+let pgClient = null;
 
-function initDatabase() {
-  db.serialize(() => {
+if (usePostgres) {
+  const { Client } = require('pg');
+  pgClient = new Client({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false }
+  });
+  pgClient.connect((err) => {
+    if (err) {
+      console.error('Error connecting to PostgreSQL:', err.message);
+    } else {
+      console.log('Connected to PostgreSQL database.');
+      initDatabase();
+    }
+  });
+} else {
+  const sqlite3 = require('sqlite3').verbose();
+  const dbPath = path.join(__dirname, 'crm.db');
+  db = new sqlite3.Database(dbPath, (err) => {
+    if (err) {
+      console.error('Error opening crm.db:', err.message);
+    } else {
+      console.log('Connected to crm.db SQLite database.');
+      initDatabase();
+    }
+  });
+}
+
+function translateQuery(query) {
+  if (!usePostgres) return query;
+  let index = 1;
+  return query.replace(/\?/g, () => `$${index++}`);
+}
+
+async function initDatabase() {
+  try {
     // 1. Meta Credentials table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS meta_config (
         id INTEGER PRIMARY KEY,
         appId TEXT,
@@ -39,7 +65,7 @@ function initDatabase() {
     `);
 
     // 2. Forms & Campaigns table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS forms (
         id TEXT PRIMARY KEY,
         name TEXT,
@@ -49,7 +75,7 @@ function initDatabase() {
     `);
 
     // 3. Field Mapping table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS field_mappings (
         formId TEXT PRIMARY KEY,
         mappings TEXT
@@ -57,7 +83,7 @@ function initDatabase() {
     `);
 
     // 4. Sales Reps table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS sales_reps (
         id TEXT PRIMARY KEY,
         name TEXT,
@@ -67,7 +93,7 @@ function initDatabase() {
     `);
 
     // 5. Leads Table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS leads (
         id TEXT PRIMARY KEY,
         firstName TEXT,
@@ -93,7 +119,7 @@ function initDatabase() {
     `);
 
     // 6. Scheduled Messages table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS scheduled_messages (
         id TEXT PRIMARY KEY,
         leadId TEXT,
@@ -104,7 +130,7 @@ function initDatabase() {
     `);
 
     // 7. System Logs Table
-    db.run(`
+    await dbRun(`
       CREATE TABLE IF NOT EXISTS system_logs (
         id TEXT PRIMARY KEY,
         timestamp TEXT,
@@ -114,28 +140,32 @@ function initDatabase() {
       )
     `);
 
-    seedDefaultData();
-  });
+    await seedDefaultData();
+  } catch (err) {
+    console.error('Error during database initialization:', err.message);
+  }
 }
 
-function seedDefaultData() {
-  // Check if config exists
-  db.get("SELECT COUNT(*) as count FROM meta_config", [], (err, row) => {
-    if (row && row.count === 0) {
+async function seedDefaultData() {
+  try {
+    // Check if config exists
+    const configRow = await dbGet("SELECT COUNT(*) as count FROM meta_config");
+    const configCount = configRow ? parseInt(configRow.count || configRow.COUNT || 0) : 0;
+    if (configCount === 0) {
       const defaultPages = JSON.stringify([
         { id: "p_1", name: "Alpha Real Estate", platform: "Facebook", connectedAt: "2026-06-20T12:00:00Z" },
         { id: "p_2", name: "Omega Fitness IG", platform: "Instagram", connectedAt: "2026-06-20T12:05:00Z" }
       ]);
-      db.run(
+      await dbRun(
         "INSERT INTO meta_config (id, appId, appSecret, verifyToken, connectedPages) VALUES (?, ?, ?, ?, ?)",
         [1, "1657098732238884", "8ef3a9d20c570b925b302195dfb4a0a1", "DS_AUTOMATION_VERIFY_TOKEN_2026", defaultPages]
       );
     }
-  });
 
-  // Check if forms exist
-  db.get("SELECT COUNT(*) as count FROM forms", [], (err, row) => {
-    if (row && row.count === 0) {
+    // Check if forms exist
+    const formsRow = await dbGet("SELECT COUNT(*) as count FROM forms");
+    const formsCount = formsRow ? parseInt(formsRow.count || formsRow.COUNT || 0) : 0;
+    if (formsCount === 0) {
       const form1Fields = JSON.stringify([
         { id: "fn", label: "What is your Full Name?", type: "text" },
         { id: "em", label: "What is your Email?", type: "email" },
@@ -149,62 +179,79 @@ function seedDefaultData() {
         { id: "goal", label: "Main fitness goal?", type: "text" }
       ]);
 
-      db.run("INSERT INTO forms (id, name, platform, fields) VALUES (?, ?, ?, ?)", ["f_101", "Condos VIP Promo", "Facebook", form1Fields]);
-      db.run("INSERT INTO forms (id, name, platform, fields) VALUES (?, ?, ?, ?)", ["f_102", "Summer Shred Challenge", "Instagram", form2Fields]);
+      await dbRun("INSERT INTO forms (id, name, platform, fields) VALUES (?, ?, ?, ?)", ["f_101", "Condos VIP Promo", "Facebook", form1Fields]);
+      await dbRun("INSERT INTO forms (id, name, platform, fields) VALUES (?, ?, ?, ?)", ["f_102", "Summer Shred Challenge", "Instagram", form2Fields]);
     }
-  });
 
-  // Check if mappings exist
-  db.get("SELECT COUNT(*) as count FROM field_mappings", [], (err, row) => {
-    if (row && row.count === 0) {
-      db.run("INSERT INTO field_mappings (formId, mappings) VALUES (?, ?)", [
+    // Check if mappings exist
+    const mappingsRow = await dbGet("SELECT COUNT(*) as count FROM field_mappings");
+    const mappingsCount = mappingsRow ? parseInt(mappingsRow.count || mappingsRow.COUNT || 0) : 0;
+    if (mappingsCount === 0) {
+      await dbRun("INSERT INTO field_mappings (formId, mappings) VALUES (?, ?)", [
         "f_101",
         JSON.stringify({ fullName: "fn", email: "em", phone: "ph", custom: { buyTimeframe: "q1" } })
       ]);
-      db.run("INSERT INTO field_mappings (formId, mappings) VALUES (?, ?)", [
+      await dbRun("INSERT INTO field_mappings (formId, mappings) VALUES (?, ?)", [
         "f_102",
         JSON.stringify({ fullName: "name", email: "email", phone: "phone", custom: { fitnessGoal: "goal" } })
       ]);
     }
-  });
 
-  // Check if reps exist
-  db.get("SELECT COUNT(*) as count FROM sales_reps", [], (err, row) => {
-    if (row && row.count === 0) {
-      db.run("INSERT INTO sales_reps (id, name, email, activeLeads) VALUES (?, ?, ?, ?)", ["rep_1", "Sarah Connor", "sarah@skynet-leads.com", 0]);
-      db.run("INSERT INTO sales_reps (id, name, email, activeLeads) VALUES (?, ?, ?, ?)", ["rep_2", "John Connor", "john@skynet-leads.com", 0]);
+    // Check if reps exist
+    const repsRow = await dbGet("SELECT COUNT(*) as count FROM sales_reps");
+    const repsCount = repsRow ? parseInt(repsRow.count || repsRow.COUNT || 0) : 0;
+    if (repsCount === 0) {
+      await dbRun("INSERT INTO sales_reps (id, name, email, activeLeads) VALUES (?, ?, ?, ?)", ["rep_1", "Sarah Connor", "sarah@skynet-leads.com", 0]);
+      await dbRun("INSERT INTO sales_reps (id, name, email, activeLeads) VALUES (?, ?, ?, ?)", ["rep_2", "John Connor", "john@skynet-leads.com", 0]);
     }
-  });
+  } catch (err) {
+    console.error('Error during database seeding:', err.message);
+  }
 }
 
 // ==========================================
 // DB HELPERS (PROMISIFIED)
 // ==========================================
 function dbGet(query, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(query, params, (err, row) => {
-      if (err) reject(err);
-      else resolve(row);
+  if (usePostgres) {
+    const pgQuery = translateQuery(query);
+    return pgClient.query(pgQuery, params).then(res => res.rows[0] || null);
+  } else {
+    return new Promise((resolve, reject) => {
+      db.get(query, params, (err, row) => {
+        if (err) reject(err);
+        else resolve(row);
+      });
     });
-  });
+  }
 }
 
 function dbAll(query, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(query, params, (err, rows) => {
-      if (err) reject(err);
-      else resolve(rows);
+  if (usePostgres) {
+    const pgQuery = translateQuery(query);
+    return pgClient.query(pgQuery, params).then(res => res.rows);
+  } else {
+    return new Promise((resolve, reject) => {
+      db.all(query, params, (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows);
+      });
     });
-  });
+  }
 }
 
 function dbRun(query, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(query, params, function (err) {
-      if (err) reject(err);
-      else resolve(this);
+  if (usePostgres) {
+    const pgQuery = translateQuery(query);
+    return pgClient.query(pgQuery, params);
+  } else {
+    return new Promise((resolve, reject) => {
+      db.run(query, params, function (err) {
+        if (err) reject(err);
+        else resolve(this);
+      });
     });
-  });
+  }
 }
 
 // Log Event helper
